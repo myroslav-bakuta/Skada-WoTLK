@@ -128,6 +128,7 @@ Skada.defaults = {
 		dropwipes = false,
 		minattemptdps = 1000,
 		trashrename = true,
+		mergetrash = false,
 		timemesure = 2,
 		tooltiprows = 3,
 		totalflag = 0x10,
@@ -239,6 +240,9 @@ options.set = function(info, value)
 	elseif key == "setstokeep" or key == "setslimit" then
 		Skada.maxsets = Skada.profile.setstokeep + Skada.profile.setslimit
 		Skada.maxmeme = min(60, max(30, Skada.maxsets + 10))
+	elseif key == "mergetrash" then
+		Skada:Wipe()
+		Skada:UpdateDisplay(true)
 	elseif key == "sortmodesbyusage" then
 		if not value then -- clear the table.
 			Skada.profile.modeclicks = del(Skada.profile.modeclicks)
@@ -1158,6 +1162,32 @@ options.args.tweaks = {
 						trashrenamenote = {
 							type = "description",
 							name = L["opt_tweaks_trashrename_note"],
+							order = 30,
+							width = "full"
+						}
+					}
+				},
+				mergetrash_opt = {
+					type = "group",
+					name = L["Merge Trash"],
+					desc = format(L["Options for %s."], L["Merge Trash"]),
+					order = 26,
+					args = {
+						mergetrashdesc = {
+							type = "description",
+							name = L["opt_tweaks_mergetrash_desc"],
+							fontSize = "medium",
+							order = 10,
+							width = "full"
+						},
+						mergetrash = {
+							type = "toggle",
+							name = L["Enable"],
+							order = 20
+						},
+						mergetrashnote = {
+							type = "description",
+							name = L["opt_tweaks_mergetrash_note"],
 							order = 30,
 							width = "full"
 						}

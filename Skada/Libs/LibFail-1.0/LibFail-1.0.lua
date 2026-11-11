@@ -1,4 +1,4 @@
-local MAJOR, MINOR = "LibFail-1.0", tonumber("257") or 999
+local MAJOR, MINOR = "LibFail-1.0", tonumber("258") or 999
 
 assert(LibStub, MAJOR.." requires LibStub")
 
@@ -739,6 +739,9 @@ local GetMobId = setmetatable({}, {
 	end
 })
 
+local INSTABILITY_WINDOW = 0.0501
+local last_instability_name, last_instability_ts, last_instability_count = nil, 0, 0
+
 function lib:GetMobId(GUID)
 	return GetMobId(GUID)
 end
@@ -1231,7 +1234,9 @@ function lib:SPELL_DAMAGE(timestamp, type, sourceGUID, sourceName, sourceFlags, 
 
 	-- Sindragosa - Backlash-Heroic (This damages you AND anyone near you. this fail means you killed everyone near you) UNTESTED
 	if (spellId == 71045 or spellId == 71046) and is_playerevent and overkill > 0 then
-		self:FailEvent("Fail_Sindragosa_Instability", sourceName, self.FAIL_TYPE_NOTCASTING)
+		if last_instability_name and last_instability_count == 1 and (timestamp - last_instability_ts) <= INSTABILITY_WINDOW then
+			self:FailEvent("Fail_Sindragosa_Instability", last_instability_name, self.FAIL_TYPE_NOTCASTING)
+		end
 
 		return
 	end
@@ -2564,6 +2569,18 @@ end
 
 function lib:SPELL_AURA_REMOVED(timestamp, type, sourceGUID, sourceName, sourceFlags, destGUID, destName, destFlags, spellId, spellName, spellSchool)
 	local is_playerevent = bit.band(destFlags or 0, COMBATLOG_OBJECT_TYPE_PLAYER) > 0
+
+	if spellId == 69766 and is_playerevent then
+		if last_instability_name and (timestamp - last_instability_ts) <= INSTABILITY_WINDOW then
+			last_instability_count = last_instability_count + 1
+		else
+			last_instability_count = 1
+		end
+		last_instability_name = destName
+		last_instability_ts = timestamp
+
+		return
+	end
 
 	-- Malygos Phase3 Dot
 	-- fail when you let the dot expire

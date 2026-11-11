@@ -45,6 +45,10 @@ Skada:RegisterModule("Fails", function(L, P, _, _, M, O)
 		local actorid = spellid and not ignored_spells[spellid] and UnitGUID(actorname)
 		if not actorid then return end
 
+		if failname == "Fail_Sindragosa_Instability" then
+			Skada:LogDebug("backlash", "fail event %s credited to %s", failname, tostring(actorname))
+		end
+
 		Skada:DispatchSets(log_fail, actorname, actorid, tostring(spellid), failname)
 	end
 

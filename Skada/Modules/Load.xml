@@ -11,6 +11,8 @@
 	<Script file="CCTracker.lua" />
 	<Script file="Auras.lua" />
 	<Script file="SunderCounter.lua" />
+	<Script file="Redirects.lua" />
+	<Script file="Backlash.lua" />
 	<Script file="Activity.lua" />
 	<Script file="Comparison.lua" />
 	<Script file="Deaths.lua" />

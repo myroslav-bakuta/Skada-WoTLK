@@ -2,7 +2,7 @@ local _, Skada = ...
 local Private = Skada.Private
 
 -- frequently used globals --
-local pairs, type, format, max = pairs, type, string.format, math.max
+local pairs, type, format, max, setmetatable = pairs, type, string.format, math.max, setmetatable
 local wipe, uformat, new, clear = wipe, Private.uformat, Private.newTable, Private.clearTable
 local setPrototype, enemyPrototype = Skada.setPrototype, Skada.enemyPrototype
 
@@ -466,11 +466,230 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 		end
 	end
 
+	local TRASH_ID = "skada:trash"
+	local BOSS_ID = "skada:boss:"
+	local creature_to_boss = Skada.creature_to_boss
+	local creature_to_fight = Skada.creature_to_fight
+	local boss_parts = Skada.boss_parts
+	local group_names = {}
+	for _, group in pairs(grouped_units) do
+		if type(group) == "string" then
+			group_names[group] = true
+		end
+	end
+
+	local merged = setmetatable({}, {__mode = "k"})
+
+	local function release_merged(entry)
+		for id, actor in pairs(entry.rows) do
+			for _, spell in pairs(actor.damagedspells) do
+				del(spell.sources, true)
+				del(spell)
+			end
+			del(actor.damagedspells)
+			del(setmetatable(actor, nil))
+			entry.rows[id] = nil
+		end
+		wipe(entry.labels)
+		wipe(entry.hidden)
+		wipe(entry.groups)
+		wipe(entry.parts)
+	end
+
+	local function add_amounts(to, from)
+		to.amount = (to.amount or 0) + (from.amount or 0)
+		to.total = (to.total or 0) + (from.total or from.amount or 0)
+		if from.o_amt then
+			to.o_amt = (to.o_amt or 0) + from.o_amt
+		end
+		if from.useful then
+			to.useful = (to.useful or 0) + from.useful
+		end
+	end
+
+	local function merge_actor(row, actor)
+		row.damaged = row.damaged + (actor.damaged or 0)
+		row.totaldamaged = row.totaldamaged + (actor.totaldamaged or actor.damaged or 0)
+		if actor.usefuldamaged then
+			row.usefuldamaged = (row.usefuldamaged or 0) + actor.usefuldamaged
+		end
+
+		local spells = actor.damagedspells
+		if not spells then return end
+
+		local rspells = row.damagedspells
+		for spellid, spell in pairs(spells) do
+			local rspell = rspells[spellid]
+			if not rspell then
+				rspell = new()
+				rspells[spellid] = rspell
+			end
+			add_amounts(rspell, spell)
+
+			if spell.sources then
+				rspell.sources = rspell.sources or new()
+				for name, source in pairs(spell.sources) do
+					local rsource = rspell.sources[name]
+					if not rsource then
+						rsource = new()
+						rspell.sources[name] = rsource
+					end
+					add_amounts(rsource, source)
+				end
+			end
+		end
+	end
+
+	local function boss_of(actor)
+		local cid = type(actor.id) == "string" and GetCreatureId(actor.id) or 0
+		local part = boss_parts[cid]
+		if type(part) == "number" then
+			return part, cid
+		elseif part == true then
+			return cid, cid
+		elseif part == false or actor.class ~= "BOSS" then
+			return nil, cid
+		elseif type(creature_to_boss[cid]) ~= "number" then
+			return cid, cid
+		end
+		return nil, cid
+	end
+
+	local function merged_row(entry, id, class)
+		local row = entry.rows[id]
+		if not row then
+			row = new()
+			row.id = id
+			row.class = class
+			row.enemy = true
+			row.damaged = 0
+			row.totaldamaged = 0
+			row.damagedspells = new()
+			entry.rows[id] = enemyPrototype:Bind(row)
+		end
+		return row
+	end
+
+	local function log_merge(set, entry)
+		if entry.logged or not set.endtime or not Skada:LogDebugEnabled() then return end
+		entry.logged = true
+
+		local key = "merge:" .. tostring(set.starttime) .. ":" .. tostring(set.name)
+		if not entry.boss then
+			Skada:LogDebugOnce(key, "segment", "merge trash [%s]: option on, no boss actor in the segment, nothing folded", tostring(set.name))
+			return
+		end
+
+		local hidden, nhidden = {}, 0
+		for actorname in pairs(entry.hidden) do
+			nhidden = nhidden + 1
+			if nhidden <= 12 then
+				hidden[nhidden] = actorname
+			end
+		end
+		local rows = {}
+		for id, row in pairs(entry.rows) do
+			rows[#rows + 1] = format("%s=%s(%d)", tostring(entry.labels[id]), id, row.totaldamaged or 0)
+		end
+		local parts = {}
+		for bossid in pairs(entry.parts) do
+			parts[#parts + 1] = tostring(bossid)
+		end
+		Skada:LogDebugOnce(key, "segment", "merge trash [%s]: hidden %d (%s%s); rows %s; boss parts %s",
+			tostring(set.name), nhidden, table.concat(hidden, ", "), nhidden > 12 and ", ..." or "",
+			table.concat(rows, ", "), #parts > 0 and table.concat(parts, ",") or "none")
+	end
+
+	local function get_merged(set)
+		if not (P.mergetrash and set and set.gotboss and set.actors) or set.name == totalset then return end
+
+		local entry = merged[set]
+		if
+			entry and entry.starttime == set.starttime and
+			entry.edamaged == set.edamaged and entry.etotaldamaged == set.etotaldamaged
+		then
+			log_merge(set, entry)
+			return entry.boss and entry
+		elseif entry then
+			release_merged(entry)
+		else
+			entry = {rows = {}, labels = {}, hidden = {}, groups = {}, parts = {}}
+			merged[set] = entry
+		end
+		entry.starttime, entry.edamaged, entry.etotaldamaged = set.starttime, set.edamaged, set.etotaldamaged
+		entry.boss, entry.logged = nil, nil
+
+		for _, actor in pairs(set.actors) do
+			if actor.enemy and not actor.fake then
+				local bossid, cid = boss_of(actor)
+				if bossid then
+					entry.boss = true
+					if bossid ~= cid then
+						entry.parts[bossid] = true
+					end
+					local group = grouped_units[cid]
+					if type(group) == "string" then
+						entry.groups[group] = true
+					end
+				end
+			end
+		end
+		if not entry.boss then
+			log_merge(set, entry)
+			return
+		end
+
+		for actorname, actor in pairs(set.actors) do
+			if actor.enemy and not actor.fake then
+				local bossid, cid = boss_of(actor)
+				if not bossid then
+					entry.hidden[actorname] = true
+					local group = grouped_units[cid]
+					if type(group) == "string" then
+						entry.groups[group] = false
+					end
+					if actor.damaged or actor.totaldamaged then
+						merge_actor(merged_row(entry, TRASH_ID, "MONSTER"), actor)
+						entry.labels[TRASH_ID] = L["Trash"]
+					end
+				elseif entry.parts[bossid] then
+					local id = BOSS_ID .. bossid
+					entry.hidden[actorname] = true
+					merge_actor(merged_row(entry, id, "BOSS"), actor)
+					if cid == bossid then
+						entry.labels[id] = actorname
+					elseif not entry.labels[id] then
+						entry.labels[id] = creature_to_fight[cid] or actorname
+					end
+				end
+			end
+		end
+
+		log_merge(set, entry)
+		return entry
+	end
+
+	local function merged_away(entry, actorname, actor)
+		if actor.fake then
+			return group_names[actorname] and not entry.groups[actorname]
+		end
+		return entry.hidden[actorname]
+	end
+
+	local function get_target(set, name, id)
+		if type(id) == "string" and id:find("^skada:") then
+			local entry = get_merged(set)
+			return entry and entry.rows[id]
+		end
+		return set and set:GetActor(name, id)
+	end
+
 	local function mode_source_tooltip(win, id, label, tooltip)
 		local set = win:GetSelectedSet()
-		if not set then return end
+		local actor = set and get_target(set, win.targetname, win.targetid)
+		if not actor then return end
 
-		local damage, overkill, useful = set:GetActorDamageFromSource(win.targetname, win.targetid, label)
+		local damage, overkill, useful = actor:GetDamageFromSource(label)
 		if damage == 0 then return end
 
 		tooltip:AddLine(format(L["%s's details"], label))
@@ -488,7 +707,9 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 
 	local function mode_useful_tooltip(win, id, label, tooltip)
 		local set = win:GetSelectedSet()
-		local e = set and set:GetActor(label, id)
+		local e = set and get_target(set, label, id)
+		if not (e and e.GetDamageTakenBreakdown) then return end
+
 		local amount, total, useful = e:GetDamageTakenBreakdown(set)
 		if not useful or useful == 0 then return end
 
@@ -512,7 +733,7 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 
 		if not win.spellid then return end
 
-		local actor = set and set:GetActor(win.targetname, win.targetid)
+		local actor = set and get_target(set, win.targetname, win.targetid)
 		if not (actor and actor.GetDamageSpellSources) then return end
 
 		local sources, total = actor:GetDamageSpellSources(set, win.spellid)
@@ -547,8 +768,12 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 			win.title = format("%s (%s)", win.title, L[win.class])
 		end
 
-		local sources, total, actor = set:GetActorDamageSources(win.targetname, win.targetid)
-		if not sources or not actor or total == 0 then
+		local actor = set and get_target(set, win.targetname, win.targetid)
+		local sources, total = nil, nil
+		if actor then
+			sources, total = actor:GetDamageSources(set)
+		end
+		if not sources or not total or total == 0 then
 			return
 		elseif win.metadata then
 			win.metadata.maxvalue = 0
@@ -577,7 +802,7 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 		win.title = uformat(L["%s's spells on %s"], classfmt(win.actorclass, win.actorname), classfmt(win.targetclass, win.targetname))
 		if not win.actorname or not win.targetname then return end
 
-		local actor = set and set:GetActor(win.targetname, win.targetid)
+		local actor = set and get_target(set, win.targetname, win.targetid)
 		local sources = actor and actor:GetDamageSources(set)
 		local source = sources and sources[win.actorname]
 		if not source then return end
@@ -613,7 +838,7 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 	function mode_spell:Update(win, set)
 		win.title = uformat(L["Spells on %s"], classfmt(win.targetclass, win.targetname))
 
-		local actor = set and set:GetActor(win.targetname, win.targetid)
+		local actor = set and get_target(set, win.targetname, win.targetid)
 		local total = actor and actor:GetDamageTaken()
 		local spells = (total and total > 0) and actor.damagedspells
 
@@ -646,7 +871,7 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 			win.title = format("%s (%s)", win.title, L[win.class])
 		end
 
-		local actor = set and set:GetActor(win.targetname, win.targetid)
+		local actor = set and get_target(set, win.targetname, win.targetid)
 		local total = actor and actor.usefuldamaged
 		local sources = (total and total > 0) and actor:GetDamageSources(set)
 
@@ -682,9 +907,10 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 
 		local nr = 0
 		local actors = set.actors
+		local entry = get_merged(set)
 
 		for actorname, actor in pairs(actors) do
-			if actor.enemy then
+			if actor.enemy and not (entry and merged_away(entry, actorname, actor)) then
 				local dtps, amount = actor:GetDTPS(set, not mode_cols.DTPS)
 				if amount and amount > 0 then
 					nr = nr + 1
@@ -695,10 +921,28 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 				end
 			end
 		end
+
+		if entry then
+			for id, row in pairs(entry.rows) do
+				local dtps, amount = row:GetDTPS(set, not mode_cols.DTPS)
+				if amount and amount > 0 then
+					nr = nr + 1
+
+					local d = win:actor(nr, row, true, entry.labels[id])
+					d.value = amount
+					format_valuetext(d, total, dtps, win.metadata)
+				end
+			end
+		end
+
+		local dataset = win.dataset
+		for i = nr + 1, #dataset do
+			dataset[i].id = nil
+		end
 	end
 
 	function mode_source:GetSetSummary(set, win)
-		local actor = set and win and set:GetActor(win.targetname, win.targetid)
+		local actor = set and win and get_target(set, win.targetname, win.targetid)
 		if not actor then return end
 
 		local dtps, amount = actor:GetDTPS(set, not mode_cols.sDTPS)
@@ -734,6 +978,7 @@ Skada:RegisterModule("Enemy Damage Taken", function(L, P, _, C)
 			click2 = mode_spell,
 			click3 = mode_useful,
 			post_tooltip = mode_useful_tooltip,
+			wipestale = true,
 			columns = {Damage = true, DTPS = false, Percent = true, sDTPS = false, sPercent = true},
 			icon = [[Interface\ICONS\spell_fire_felflamebolt]]
 		}

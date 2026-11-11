@@ -748,6 +748,25 @@ ns.creature_to_boss = {
 	[33346] = 33293, -- XE-321 Boombot > XT-002
 }
 
+ns.boss_parts = {
+	[15930] = true,
+	[15929] = true,
+	[34796] = true,
+	[35144] = true,
+	[34799] = true,
+	[32933] = 32930,
+	[32934] = 32930,
+	[33329] = 33293,
+	[33432] = 33350,
+	[33651] = 33350,
+	[33670] = 33350,
+	[33890] = 33288,
+	[33441] = false,
+	[36633] = false,
+	[35465] = false,
+	[35610] = false,
+}
+
 -------------------------------------------------------------------------------
 -- fight_to_boss
 -- for multi-creature encounters, the creature whose death ends the fight.

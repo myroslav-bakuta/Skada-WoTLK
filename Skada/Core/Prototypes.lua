@@ -315,6 +315,14 @@ function actorPrototype:GetDPS(set, useful, active, no_calc)
 	return total / self:GetTime(set, active), total
 end
 
+function actorPrototype:GetPeakDPS()
+	local peak = self.peak
+	if not peak then
+		return 0
+	end
+	return (Skada.profile.absdamage and peak.tdps or peak.dps) or 0
+end
+
 -- returns the actor's overkill
 function actorPrototype:GetOverkill()
 	return self.overkill or 0

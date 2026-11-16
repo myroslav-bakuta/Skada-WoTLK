@@ -97,6 +97,8 @@ Skada:RegisterModule("Damage", function(L, P)
 			actor.overkill = (actor.overkill or 0) + dmg.overkill
 		end
 
+		if mode.peak_log then mode.peak_log(set, actor, dmg.amount, absorbed, dmg.actorname) end
+
 		-- saving this to total set may become a memory hog deluxe.
 		if set == Skada.total and not P.totalidc then return end
 
@@ -844,6 +846,214 @@ Skada:RegisterModule("DPS", function(L, P)
 	end
 
 	function mode:OnDisable()
+		Skada:RemoveMode(self)
+	end
+end, "Damage")
+
+---------------------------------------------------------------------------
+-- Max DPS Module
+
+Skada:RegisterModule("Max DPS", "mod_maxdps_desc", function(L, P)
+	local mode = Skada:NewModule("Max DPS")
+	local floor = math.floor
+
+	local PEAK_MIN_SECONDS = 0
+
+	local function sample(pk, actor, t)
+		local d = (actor.damage or 0) / t
+		local td = (actor.totaldamage or actor.damage or 0) / t
+		if d > 0 and d > (pk.dps or 0) then
+			pk.dps = d
+		end
+		if td > 0 and td > (pk.tdps or pk.dps or 0) then
+			pk.tdps = td
+		end
+	end
+
+	local function strip_peak(pk)
+		pk.s, pk.max, pk.tmax, pk.ds, pk.ts = nil, nil, nil, nil, nil
+		for i = 1, 10 do pk[i] = nil end
+	end
+
+	local function fold_peak(actor, cpk)
+		if not cpk or not (cpk.dps or cpk.tdps) then return end
+
+		local pk = actor.peak
+		if not pk then
+			pk = new()
+			actor.peak = pk
+		elseif pk.s or pk.max or pk[1] then
+			strip_peak(pk)
+		end
+
+		if cpk.dps and cpk.dps > (pk.dps or 0) then
+			pk.dps = cpk.dps
+		end
+		local ct = cpk.tdps or cpk.dps
+		if ct and ct > (pk.tdps or pk.dps or 0) then
+			pk.tdps = ct
+		end
+		if pk.tdps and pk.tdps <= (pk.dps or 0) then
+			pk.tdps = nil
+		end
+	end
+
+	local function log_peak(set, actor, amount, absorbed, name)
+		amount, absorbed = amount or 0, absorbed or 0
+		if amount + absorbed <= 0 then return end
+
+		if set == Skada.total then
+			local cur = Skada.current
+			if cur then
+				cur.peakfed = true
+			end
+			cur = cur and name and cur.actors[name]
+			fold_peak(actor, cur and cur.peak)
+			return
+		end
+
+		local pk = actor.peak
+		local sec = floor(Skada._Time or GetTime())
+		if pk and pk.s == sec then return end
+
+		local t = actor:GetTime(set)
+		if t < PEAK_MIN_SECONDS then return end
+
+		if not pk then
+			pk = new()
+			actor.peak = pk
+		end
+		pk.s = sec
+		sample(pk, actor, t)
+	end
+
+	local classfmt = Skada.classcolors.format
+	local mode_cols = nil
+
+	local function peak_tooltip(win, id, label, tooltip)
+		local set = win:GetSelectedSet()
+		local actor = set and set:GetActor(label, id)
+		if not actor then return end
+
+		local peak = actor:GetPeakDPS(set)
+		local avg = actor:GetDPS(set)
+		tooltip:AddLine(uformat("%s - %s", classfmt(actor.class, label), L["Max DPS"]))
+		tooltip:AddDoubleLine(L["Maximum"], Skada:FormatNumber(peak), 1, 1, 1)
+		tooltip:AddDoubleLine(L["Average DPS"], Skada:FormatNumber(avg), 1, 1, 1)
+	end
+
+	function mode:Update(win, set)
+		win.title = win.class and format("%s (%s)", L["Max DPS"], L[win.class]) or L["Max DPS"]
+		if not set then return end
+
+		if win.metadata then
+			win.metadata.maxvalue = 0
+		end
+
+		local nr = 0
+		for actorname, actor in pairs(set.actors) do
+			if win:show_actor(actor, set, true) and actor.damage then
+				local peak = actor:GetPeakDPS(set)
+				if peak > 0 then
+					nr = nr + 1
+
+					local d = win:actor(nr, actor, actor.enemy, actorname)
+					d.value = peak
+					d.valuetext = Skada:FormatValueCols(
+						mode_cols.Max and Skada:FormatNumber(peak),
+						mode_cols.DPS and Skada:FormatNumber(actor:GetDPS(set))
+					)
+
+					if win.metadata and peak > win.metadata.maxvalue then
+						win.metadata.maxvalue = peak
+					end
+					win:color(d, set, actor.enemy)
+				end
+			end
+		end
+	end
+
+	function mode:GetSetSummary(set, win)
+		local class = win and win.class
+		local value = 0
+		for _, actor in pairs(set.actors) do
+			if not actor.enemy and (not class or actor.class == class) then
+				local peak = actor:GetPeakDPS(set)
+				if peak > value then
+					value = peak
+				end
+			end
+		end
+		return value, Skada:FormatNumber(value)
+	end
+
+	function mode:SetComplete(set)
+		local istotal = set == Skada.total
+		local total = set == Skada.current and set.peakfed and Skada.total
+		for name, actor in pairs(set.actors) do
+			if not istotal and not actor.enemy and ((actor.damage or 0) > 0 or (actor.totaldamage or 0) > 0) then
+				local t = actor:GetTime(set)
+				if t >= PEAK_MIN_SECONDS then
+					local pk = actor.peak
+					if not pk then
+						pk = new()
+						actor.peak = pk
+					end
+					sample(pk, actor, t)
+				end
+			end
+
+			local pk = actor.peak
+			if pk then
+				strip_peak(pk)
+				if pk.tdps and pk.tdps <= (pk.dps or 0) then
+					pk.tdps = nil
+				end
+				if pk.dps == nil and pk.tdps == nil then
+					actor.peak = del(pk)
+				else
+					Skada:LogDebug("peak", "%s: peak dps %s (with absorbs %s) in %s", name, pk.dps or 0, pk.tdps or pk.dps or 0, set.name or "?")
+				end
+			end
+
+			local tactor = total and total.actors[name]
+			if tactor and actor.peak then
+				fold_peak(tactor, actor.peak)
+			end
+		end
+
+		set.peakfed = nil
+	end
+
+	function mode:OnEnable()
+		self.metadata = {
+			showspots = true,
+			tooltip = peak_tooltip,
+			columns = {Max = true, DPS = false},
+			icon = [[Interface\ICONS\achievement_bg_topdps]]
+		}
+
+		mode_cols = self.metadata.columns
+
+		local parent = Skada:GetModule("Damage", true)
+		if parent then
+			parent.peak_log = log_peak
+			if parent.metadata then
+				self.metadata.click1 = parent.metadata.click1
+				self.metadata.click2 = parent.metadata.click2
+				self.metadata.filterclass = parent.metadata.filterclass
+			end
+		end
+
+		Skada:AddMode(self, "Damage Done")
+	end
+
+	function mode:OnDisable()
+		local parent = Skada:GetModule("Damage", true)
+		if parent then
+			parent.peak_log = nil
+		end
+
 		Skada:RemoveMode(self)
 	end
 end, "Damage")

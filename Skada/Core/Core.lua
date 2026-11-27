@@ -468,8 +468,15 @@ end
 -- decides it: what the players did, not why the fight started. the damage
 -- floor is a second net for the run where one player got a hit in before the
 -- boss reset. a kill is always a real attempt and skips the check outright.
+local KILL_TAIL_GAP = 5
 local function is_real_attempt(set)
 	if set.success then return true end -- a kill is never junk
+
+	local prev = Skada.sets[1]
+	if prev and prev.success and prev.gotboss and prev.gotboss == set.gotboss
+		and prev.endtime and set.starttime and set.starttime - prev.endtime <= KILL_TAIL_GAP then
+		return false, format("opened %d s after the kill of %s", set.starttime - prev.endtime, tostring(prev.mobname))
+	end
 
 	-- the raid was in combat on no tick of the whole segment: only pets, or
 	-- nobody at all, ever fought.

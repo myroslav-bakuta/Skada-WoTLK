@@ -53,7 +53,7 @@ Skada:RegisterModule("Fails", function(L, P, _, _, M, O)
 	end
 
 	function mode_spell_target:Enter(win, id, label)
-		win.spellid, win.spellname = id, label
+		win.spellid, win.spellname = id and tostring(id), label
 		win.title = format(L["%s's fails"], label)
 	end
 

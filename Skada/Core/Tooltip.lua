@@ -289,9 +289,8 @@ local function stateRow(i)
 	return row
 end
 
-local function layout()
+local function layout(rows, count)
 	local rounded = mediaInstalled()
-	local rows, count = Tooltip:Model()
 	color = colorSet()
 
 	frame.icon:SetTexture(Skada.logo)
@@ -391,8 +390,7 @@ local REFRESH = 0.5
 local shownAnchor, shownState, elapsed
 local parts = {}
 
-local function stateKey()
-	local rows, count = Tooltip:Model()
+local function stateKey(rows, count)
 	for i = 1, count do
 		parts[2 * i - 1], parts[2 * i] = rows[i][1], rows[i][2]
 	end
@@ -403,10 +401,11 @@ local function refresh(_, delta)
 	elapsed = elapsed + delta
 	if elapsed < REFRESH then return end
 	elapsed = 0
-	local key = stateKey()
+	local rows, count = Tooltip:Model()
+	local key = stateKey(rows, count)
 	if key == shownState then return end
 	shownState = key
-	layout()
+	layout(rows, count)
 	place(shownAnchor)
 end
 
@@ -425,8 +424,9 @@ function Tooltip:Show(anchor)
 		anchor:HookScript("OnMouseDown", hide)
 		anchor:HookScript("OnHide", hide)
 	end
-	shownAnchor, shownState, elapsed = anchor, stateKey(), 0
-	layout()
+	local rows, count = Tooltip:Model()
+	shownAnchor, shownState, elapsed = anchor, stateKey(rows, count), 0
+	layout(rows, count)
 	place(anchor)
 	frame:Show()
 end

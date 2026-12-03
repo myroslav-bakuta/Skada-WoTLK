@@ -2681,48 +2681,24 @@ end
 -------------------------------------------------------------------------------
 
 function dataobj:OnEnter()
-	self.tooltip = self.tooltip or GameTooltip
-	self.tooltip:SetOwner(self, "ANCHOR_NONE")
-	self.tooltip:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT")
-	self.tooltip:ClearLines()
-
-	-- the emblem and name with the version beside it, the current fight's
-	-- summary when there is one, then what each click does.
-	self.tooltip:AddDoubleLine(format("\124T%s:16:16\124t %s", Skada.logo, folder), "v" .. Skada.version, 1, 1, 1, 0.73, 0.70, 0.77)
-
-	local set = Skada:GetSet("current")
-	if set then
-		self.tooltip:AddLine(" ")
-		self.tooltip:AddDoubleLine(L["Segment Time"], formatted_set_time(set), 1, 1, 1)
-		for i = 1, #modes do
-			local mode = modes[i]
-			if mode and mode.AddToTooltip then
-				mode:AddToTooltip(set, self.tooltip)
-			end
-		end
-	end
-
-	self.tooltip:AddLine(" ")
-	Private.AddKeyLine(self.tooltip, L["Left-Click"], L["Toggle Windows"])
-	Private.AddKeyLine(self.tooltip, L["Ctrl+Left-Click"], L["Show/Hide Windows"])
-	Private.AddKeyLine(self.tooltip, L["Shift+Left-Click"], L["Reset"])
-	Private.AddKeyLine(self.tooltip, L["Right-Click"], L["Open Menu"])
-
-	self.tooltip:Show()
+	if Skada.Tooltip then Skada.Tooltip:Show(self) end
 end
 
 function dataobj:OnLeave()
-	(self.tooltip or GameTooltip):Hide()
+	if Skada.Tooltip then Skada.Tooltip:Hide() end
 end
 
 function dataobj:OnClick(button)
+	if Skada.Tooltip then Skada.Tooltip:Hide() end
 	if button == "LeftButton" and IsControlKeyDown() then
 		P.hidden = not P.hidden
 		Skada:ApplySettings()
+		if Skada.Tooltip and MouseIsOver(self) then Skada.Tooltip:Show(self) end
 	elseif button == "LeftButton" and IsShiftKeyDown() then
 		Skada:ShowPopup()
 	elseif button == "LeftButton" then
 		Skada:ToggleWindow()
+		if Skada.Tooltip and MouseIsOver(self) then Skada.Tooltip:Show(self) end
 	elseif button == "RightButton" then
 		Skada:OpenMenu()
 	end

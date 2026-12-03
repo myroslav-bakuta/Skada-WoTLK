@@ -10,6 +10,7 @@
 	<Script file="Menus.lua"/>
 	<Script file="Prototypes.lua"/>
 	<Script file="Functions.lua"/>
+	<Script file="Tooltip.lua"/>
 
 	<!-- Display Systems -->
 	<Script file="Display\Bar.lua"/>

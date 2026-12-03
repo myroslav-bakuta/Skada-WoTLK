@@ -2704,6 +2704,55 @@ function dataobj:OnClick(button)
 	end
 end
 
+local function snapshot_coords(self)
+	if not self.SkadaPressed then
+		self.SkadaCoords = {self.icon:GetTexCoord()}
+	end
+end
+
+local function restore_coords(self)
+	if self.SkadaCoords then
+		self.icon:SetTexCoord(unpack(self.SkadaCoords))
+	end
+end
+
+local function press_down(self)
+	self.SkadaPressed = true
+	restore_coords(self)
+	self.icon:SetVertexColor(0.6, 0.6, 0.6)
+end
+
+local function press_up(self)
+	restore_coords(self)
+	self.icon:SetVertexColor(1, 1, 1)
+	self.SkadaPressed = nil
+end
+
+local function press_hide(self)
+	if self.SkadaPressed then
+		restore_coords(self)
+	end
+	self.icon:SetVertexColor(1, 1, 1)
+	self.SkadaPressed = nil
+end
+
+local function hook_button_press()
+	if not DBI then return end
+
+	local button = DBI.objects and DBI.objects[folder] or _G["LibDBIcon10_" .. folder]
+	if not button or not button.icon or button.SkadaPressHooked then return end
+	button.SkadaPressHooked = true
+
+	snapshot_coords(button)
+	button:HookScript("OnEnter", snapshot_coords)
+	button:HookScript("OnShow", snapshot_coords)
+	button:HookScript("OnMouseDown", press_down)
+	button:HookScript("OnDragStart", restore_coords)
+	button:HookScript("OnMouseUp", press_up)
+	button:HookScript("OnDragStop", press_up)
+	button:HookScript("OnHide", press_hide)
+end
+
 function Private.RefreshButton()
 	if not DBI then return end
 
@@ -2713,6 +2762,7 @@ function Private.RefreshButton()
 	else
 		DBI:Show(folder)
 	end
+	hook_button_press()
 end
 
 function Skada:NotifyChange()

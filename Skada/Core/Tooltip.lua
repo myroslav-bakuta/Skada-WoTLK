@@ -371,7 +371,7 @@ local function place(anchor)
 	local scale = frame:GetEffectiveScale()
 	local ratio = anchor:GetEffectiveScale() / scale
 	local centre, top, bottom = anchor:GetCenter(), anchor:GetTop(), anchor:GetBottom()
-	if not centre then return end
+	if not (centre and top and bottom) then return false end
 	local screenRatio = UIParent:GetEffectiveScale() / scale
 	local screenWidth, screenHeight = UIParent:GetWidth() * screenRatio, UIParent:GetHeight() * screenRatio
 	local width, height = frame:GetWidth(), frame:GetHeight()
@@ -384,6 +384,7 @@ local function place(anchor)
 	y = math.max(MARGIN + height, math.min(y, screenHeight - MARGIN))
 	frame:ClearAllPoints()
 	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", math.floor(x), math.floor(y))
+	return true
 end
 
 local REFRESH = 0.5
@@ -406,7 +407,7 @@ local function refresh(_, delta)
 	if key == shownState then return end
 	shownState = key
 	layout(rows, count)
-	place(shownAnchor)
+	if not place(shownAnchor) then frame:Hide() end
 end
 
 local function hide()
@@ -427,8 +428,11 @@ function Tooltip:Show(anchor)
 	local rows, count = Tooltip:Model()
 	shownAnchor, shownState, elapsed = anchor, stateKey(rows, count), 0
 	layout(rows, count)
-	place(anchor)
-	frame:Show()
+	if place(anchor) then
+		frame:Show()
+	else
+		frame:Hide()
+	end
 end
 
 function Tooltip:Hide()

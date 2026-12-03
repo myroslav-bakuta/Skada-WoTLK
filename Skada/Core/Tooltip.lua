@@ -216,6 +216,20 @@ function collector:AddLine(line)
 	self:AddDoubleLine(line)
 end
 
+local reported = {}
+
+local function addMode(mode, set)
+	local before = collector.count
+	local ok, err = pcall(mode.AddToTooltip, mode, set, collector)
+	if not ok then
+		collector.count = before
+		if not reported[mode] then
+			reported[mode] = true
+			geterrorhandler()(err)
+		end
+	end
+end
+
 function Tooltip:Model()
 	collector.count = 0
 	local set = Skada:GetSet("current")
@@ -225,7 +239,7 @@ function Tooltip:Model()
 		for i = 1, #modes do
 			local mode = modes[i]
 			if mode and mode.AddToTooltip then
-				mode:AddToTooltip(set, collector)
+				addMode(mode, set)
 			end
 		end
 	end

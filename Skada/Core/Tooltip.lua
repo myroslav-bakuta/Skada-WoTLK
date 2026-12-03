@@ -216,6 +216,8 @@ function collector:AddLine(line)
 	self:AddDoubleLine(line)
 end
 
+local FIRST = {"Damage", "Absorbs and Healing", "Damage Taken"}
+local FIRST_RANK = {["Damage"] = true, ["Absorbs and Healing"] = true, ["Damage Taken"] = true}
 local reported = {}
 
 local function addMode(mode, set)
@@ -236,9 +238,17 @@ function Tooltip:Model()
 	if set then
 		collector:AddDoubleLine(L["Segment Time"], Skada:FormatTime(Skada:GetSetTime(set)))
 		local modes = Skada.modes
+		for j = 1, #FIRST do
+			for i = 1, #modes do
+				local mode = modes[i]
+				if mode and mode.moduleName == FIRST[j] and mode.AddToTooltip then
+					addMode(mode, set)
+				end
+			end
+		end
 		for i = 1, #modes do
 			local mode = modes[i]
-			if mode and mode.AddToTooltip then
+			if mode and mode.AddToTooltip and not FIRST_RANK[mode.moduleName] then
 				addMode(mode, set)
 			end
 		end

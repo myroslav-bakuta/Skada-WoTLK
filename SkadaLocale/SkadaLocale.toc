@@ -1,13 +1,13 @@
 ## Interface: 30300
-## Title: Skada: |cff7fff7fLocale|r
-## Title-ruRU: Skada: |cff7fff7fМова|r
+## Title: |cff7a63c4Skada|r Locale
+## Title-ruRU: |cff7a63c4Skada|r Мова
 ## Notes: Carries Skada's language setting so it is readable before Skada loads.
 ## Notes-ruRU: Зберігає налаштування мови Skada, щоб воно читалося до завантаження Skada.
+## Author: Kappa (original: Kader)
+## Version: 1.9.10
 ## SavedVariables: SkadaLocaleDB
 ## LoadOnDemand: 0
 ## DefaultState: enabled
-## Author: Kappa
-## Version: 1.9.10
 ## X-Category: Combat
 ## X-License: MIT/X
 

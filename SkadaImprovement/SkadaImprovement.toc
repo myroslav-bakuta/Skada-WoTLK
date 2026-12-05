@@ -1,15 +1,15 @@
 ## Interface: 30300
-## Title: Skada: |cff7fff7fImprovement|r
-## Title-ruRU: Skada: |cff7fff7fПокращення|r
+## Title: |cff7a63c4Skada|r Improvement
+## Title-ruRU: |cff7a63c4Skada|r Покращення
 ## Notes: Saves your character boss fights data to track your improvement.
 ## Notes-ruRU: Зберігає дані боїв із босами вашого персонажа, щоб відстежувати ваш прогрес.
+## Author: Kappa (original: Kader)
+## Version: 1.9.10
 ## Dependencies: Skada
 ## SavedVariablesPerCharacter: SkadaImprovementDB
 ## DefaultState: disabled
-## Author: Kappa
 ## X-Author-Original: Kader (|cff808080bkader#5341|r)
 ## X-Website-Original: https://github.com/bkader/Skada-WoTLK
-## Version: 1.9.10
 
 Locales.lua
 SkadaImprovement.lua

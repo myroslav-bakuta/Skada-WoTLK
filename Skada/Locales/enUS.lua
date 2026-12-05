@@ -64,11 +64,11 @@ L["Height"] = true
 L["The height of %s."] = true
 L["Active Time"] = true
 L["Segment Time"] = true
-L["Left-Click"] = true
-L["Right-Click"] = true
-L["Shift+Left-Click"] = true
-L["Ctrl+Left-Click"] = true
-L["Alt+Left-Click"] = true
+L["Left-Click"] = "LMB"
+L["Right-Click"] = "RMB"
+L["Shift+Left-Click"] = "Shift + LMB"
+L["Ctrl+Left-Click"] = "Ctrl + LMB"
+L["Alt+Left-Click"] = "Alt + LMB"
 L["Toggle Class Filter"] = true
 L["Average"] = true
 L["Minimum"] = _G.MINIMUM
@@ -505,17 +505,17 @@ L["Configure"] = true
 L["Open Config"] = true
 L["btn_config_desc"] = "Opens the configuration window."
 L["btn_reset_desc"] = [[Resets all fight data except those marked as kept.
-|cffe8c07aShift+Left-Click|r: delete segment.]]
+|cffe8c07aShift + LMB|r: delete segment.]]
 L["Segment"] = true
 L["btn_segment_desc"] = [[Jump to a specific segment.
-|cffe8c07aShift+Left-Click|r: next segment.
-|cffe8c07aShift+Right-Click|r: previous segment.
-|cffe8c07aMiddle-Click|r: current segment.]]
+|cffe8c07aShift + LMB|r: next segment.
+|cffe8c07aShift + RMB|r: previous segment.
+|cffe8c07aMMB|r: current segment.]]
 L["Mode"] = true
 L["Jump to a specific mode."] = true
 L["Report"] = true
 L["btn_report_desc"] = [[Opens a dialog that lets you report your data to others in various ways.
-|cffe8c07aShift+Left-Click|r: quick report.]]
+|cffe8c07aShift + LMB|r: quick report.]]
 L["Stop"] = "Stop/Resume"
 L["btn_stop_desc"] = "Stops or resumes the current segment. Useful for discounting data after a wipe. Can also be set to automatically stop in the settings."
 L["Segment Stopped."] = true

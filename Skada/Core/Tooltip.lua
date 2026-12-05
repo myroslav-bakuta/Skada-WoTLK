@@ -1,3 +1,4 @@
+-- Theme: DBM
 local folder, Skada = ...
 
 Skada.Tooltip = Skada.Tooltip or {}
